@@ -79,40 +79,14 @@ There are some features of alternative import sorters that µsort will not offer
 Comparison to isort
 -------------------
 
-Unlike `isort`_, µsort only sorts imports within individual "blocks" of imports,
-inferred based on a number of heuristics (see :ref:`Import Blocks <import-blocks>`
-for details). µsort will not attempt to move imports outside of these blocks, or
-across any blocks of code that aren't import statements.
+µsort parses each file with `LibCST`_ and sorts imports only within individual
+blocks (see :ref:`Import Blocks <import-blocks>` for details). Statements between
+blocks stay in place. For example, if a module updates :data:`sys.path` before
+importing a dependency, that import stays after the update.
 
-For example, µsort detects two distinct blocks of imports in the following code::
-
-    import sys
-    sys.path.append("/path/to/libs")
-
-    import foo
-
-Appending to :data:`sys.path`, by definition, changes the behavior of future imports.
-µsort treats this snippet of code as correctly sorted, while isort will attempt to move
-the ``import foo`` statement to the top, breaking the module if ``foo`` isn't available
-in the default search path, and requiring addition of ``isort: skip`` directives to
-maintain functionality.
-
-This also extends to common debugging, testing, or performance techniques::
-
-    import a
-    print("after a")
-    import b
-
-Or::
-
-    import lazy_import
-    module = lazy_import.lazy_module("module")
-
-    import sys
-
-Again, µsort will maintain these constructs as-is, without any need for skip directives.
-
-------
+Older versions of `isort`_ could move imports across these boundaries. The examples
+that originally motivated this comparison no longer reproduce that behavior in
+isort 5.
 
 µsort uses case-insensitive, lexicographical sorting for both module names and imported
 items within each statement. This means uppercase or titlecase names are mixed with
@@ -129,32 +103,6 @@ ensures that ``frog``, ``Frog``, and ``FROG`` will always sort next to each othe
     )
 
 ------
-
-µsort operates on a strictly-parsed syntax tree of each file as a whole, rather than
-reading and parsing individual lines of text at a time. This guarantees that µsort is
-modifying the actual Python syntax elements, along with any associated comments, and
-generating grammatically correct results after sorting.
-
-This prevents an entire class of bugs that can result in generating syntax errors at
-best, and causing subtle runtime failures at worst:
-
-- `"Can't handle backslash and bracket"`__
-- `"Changes the content of multiline strings after a yield statement"`__
-- `"Introduces syntax error by removing closing paren"`__
-- `"Line break and tab indentation makes wrong fix"`__
-
-.. __: https://github.com/PyCQA/isort/issues/575
-.. __: https://github.com/PyCQA/isort/issues/1507
-.. __: https://github.com/PyCQA/isort/issues/1539
-.. __: https://github.com/PyCQA/isort/issues/1714
-
-Many of these issues are due to parsing individual lines without the context of the
-grammar surrounding it. By parsing the entire file and modifying grammar objects,
-there is no chance of mistaking string contents for imports, or of modifying any
-elements of the source file that aren't import statements.
-
-No project is free of bugs, including µsort, but design decisions have been made with
-the expectation that µsort bugs will tend towards non-destructive failure modes.
 
 .. _LibCST: https://libcst.readthedocs.io
 .. _Black: https://black.readthedocs.io

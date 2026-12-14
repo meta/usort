@@ -453,6 +453,29 @@ Configuration
 µsort shouldn't require configuration for most projects, but offers some basic
 options to customize sorting and categorization behaviors.
 
+Specifying a configuration file explicitly
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+By default µsort discovers configuration by looking for the "nearest"
+:file:`pyproject.toml` for each file it processes (see below). When a project
+carries a canonical configuration file somewhere else — for example a shared
+configuration used across several checkouts — pass it explicitly with the
+global ``--config`` flag:
+
+.. code-block:: shell-session
+
+    $ usort --config path/to/config.toml format ...
+    $ usort --config path/to/config.toml check ...
+    $ usort --config path/to/config.toml diff ...
+    $ cat imports.py | usort --config path/to/config.toml format -
+
+The file must be a TOML file containing a ``[tool.usort]`` table (the same
+table used in :file:`pyproject.toml`); when given, it is used for every file
+instead of walking up the directory tree, so no per-file discovery happens.
+If the file does not exist, µsort exits with an error before processing any
+file. ``--config`` may be combined with ``--debug``, ``--benchmark`` and
+``--native/--no-native``.
+
 :file:`pyproject.toml`
 ^^^^^^^^^^^^^^^^^^^^^^
 

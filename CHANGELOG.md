@@ -1,3 +1,9 @@
+# Unreleased
+- Add a global `--config` flag to load configuration from an explicit file
+  instead of the nearest `pyproject.toml` (#31)
+  - e.g. `usort --config path/to/config.toml format ...`
+  - the file must be a TOML file with a `[tool.usort]` table
+
 # 1.1.3
 -  Feature release
      4 +  

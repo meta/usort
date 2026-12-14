@@ -49,30 +49,53 @@ def usort_command(fn: Callable[..., int]) -> Callable[..., None]:
 @click.option("--debug", is_flag=True, help="Enable debug output")
 @click.option("--benchmark", is_flag=True, help="Output benchmark timing info")
 @click.option(
+    "--config",
+    "config_path",
+    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    default=None,
+    help=(
+        "Use a specific configuration file instead of the nearest "
+        "pyproject.toml (use a pyproject.toml containing [tool.usort])"
+    ),
+)
+@click.option(
     "--native / --no-native",
     is_flag=True,
     default=True,
     help="Enable or disable the native parser",
 )
-def main(ctx: click.Context, benchmark: bool, debug: bool, native: bool) -> None:
+def main(
+    ctx: click.Context,
+    benchmark: bool,
+    debug: bool,
+    config_path: Path | None,
+    native: bool,
+) -> None:
     global BENCHMARK
     BENCHMARK = benchmark
 
     level = logging.DEBUG if debug else logging.WARNING
     logging.basicConfig(level=level, stream=sys.stderr)
 
-    ctx.obj = Options(debug=debug)
+    config = None
+    if config_path is not None:
+        config = Config.load(config_path)
+
+    ctx.obj = Options(debug=debug, config=config)
 
     if native:
         enable_libcst_native()
 
 
 @main.command()
+@click.pass_context
 @click.option("--multiples", is_flag=True, help="Only show files with multiple blocks")
 @click.option("--debug", is_flag=True, help="Show internal information")
 @click.argument("paths", nargs=-1, type=click.Path(dir_okay=False, path_type=Path))
 @usort_command
-def list_imports(multiples: bool, debug: bool, paths: List[Path]) -> int:
+def list_imports(
+    ctx: click.Context, multiples: bool, debug: bool, paths: List[Path]
+) -> int:
     """
     Troubleshoot sorting behavior and show import blocks
     """
@@ -80,7 +103,10 @@ def list_imports(multiples: bool, debug: bool, paths: List[Path]) -> int:
     # where the barriers are that produce different blocks.
 
     for path in paths:
-        config = Config.find(path)
+        if ctx.obj.config is not None:
+            config = ctx.obj.config
+        else:
+            config = Config.find(path)
         mod = try_parse(path)
         try:
             sorter = ImportSorter(module=mod, path=path, config=config)
@@ -114,9 +140,10 @@ def list_imports(multiples: bool, debug: bool, paths: List[Path]) -> int:
 
 
 @main.command()
+@click.pass_context
 @click.argument("paths", nargs=-1, type=click.Path(path_type=Path))
 @usort_command
-def check(paths: List[Path]) -> int:
+def check(ctx: click.Context, paths: List[Path]) -> int:
     """
     Check imports for one or more path
     """
@@ -124,7 +151,7 @@ def check(paths: List[Path]) -> int:
         raise click.ClickException("Provide some filenames")
 
     return_code = 0
-    for result in usort_path(paths, write=False):
+    for result in usort_path(paths, write=False, config=ctx.obj.config):
         if result.error:
             click.echo(f"Error sorting {result.path}: {result.error}")
             return_code |= 1
@@ -153,7 +180,7 @@ def diff(ctx: click.Context, paths: List[Path]) -> int:
         raise click.ClickException("Provide some filenames")
 
     return_code = 0
-    for result in usort_path(paths, write=False):
+    for result in usort_path(paths, write=False, config=ctx.obj.config):
         if result.error:
             click.echo(f"Error sorting {result.path}: {result.error}")
             if ctx.obj.debug:
@@ -178,9 +205,10 @@ def diff(ctx: click.Context, paths: List[Path]) -> int:
 
 
 @main.command()
+@click.pass_context
 @click.argument("paths", nargs=-1, type=click.Path(allow_dash=True, path_type=Path))
 @usort_command
-def format(paths: List[Path]) -> int:
+def format(ctx: click.Context, paths: List[Path]) -> int:
     """
     Format one or more paths
 
@@ -192,11 +220,11 @@ def format(paths: List[Path]) -> int:
         raise click.ClickException("Provide some filenames")
 
     if paths[0] == Path("-"):
-        success = usort_stdin()
+        success = usort_stdin(config=ctx.obj.config)
         return 0 if success else 1
 
     return_code = 0
-    for result in usort_path(paths, write=True):
+    for result in usort_path(paths, write=True, config=ctx.obj.config):
         if result.error:
             click.echo(f"Error sorting {result.path}: {result.error}")
             return_code |= 1

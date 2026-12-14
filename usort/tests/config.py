@@ -293,3 +293,33 @@ first_party = ["x"]
                 conf = Config.find(Path("d") / "__init__.py")
                 self.assertEqual(CAT_FIRST_PARTY, conf.known["x"])
                 self.assertEqual(CAT_FIRST_PARTY, conf.known["d"])
+
+    def test_load_explicit_file(self) -> None:
+        """Config.load() reads exactly the given file, no directory walking."""
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "shared.toml"
+            cfg.write_text(
+                """\
+[tool.usort]
+default_category = "future"
+[tool.usort.known]
+first_party = ["mypkg"]
+"""
+            )
+
+            conf = Config.load(cfg)
+            self.assertEqual(CAT_FIRST_PARTY, conf.known["mypkg"])
+            self.assertEqual(CAT_FUTURE, conf.default_category)
+
+            # A nested project pyproject.toml is ignored entirely.
+            (Path(d) / "pyproject.toml").write_text(
+                """\
+[tool.usort.known]
+third_party = ["mypkg"]
+"""
+            )
+            conf = Config.load(cfg)
+            self.assertEqual(CAT_FIRST_PARTY, conf.known["mypkg"])
+
+            with self.assertRaises(FileNotFoundError):
+                Config.load(Path(d) / "missing.toml")

@@ -91,15 +91,21 @@ def usort_string(data: str, config: Config, path: Optional[Path] = None) -> str:
     return result.output.decode()
 
 
-def usort_file(path: Path, *, write: bool = False) -> Result:
+def usort_file(
+    path: Path, *, write: bool = False, config: Optional[Config] = None
+) -> Result:
     """
     Format a single file and return a Result object.
 
     Ignores any configured :py:attr:`excludes` patterns.
+
+    If ``config`` is provided it is used as-is; otherwise the configuration is
+    discovered from the file's nearest ``pyproject.toml``.
     """
 
     try:
-        config = Config.find(path.parent)
+        if config is None:
+            config = Config.find(path.parent)
         data = path.read_bytes()
         result = usort(data, config, path)
 
@@ -117,14 +123,20 @@ def usort_file(path: Path, *, write: bool = False) -> Result:
 
 
 def usort_path(
-    paths: Union[Path, Iterable[Path]], write: bool = False
+    paths: Union[Path, Iterable[Path]],
+    write: bool = False,
+    *,
+    config: Optional[Config] = None,
 ) -> Iterable[Result]:
     """
-    For a given path, format it, or any python files in it, and yield :class:`Result` s.
+    Format the given path(s), or any python files in them, and yield :class:`Result` s.
 
     If given a directory, it will be searched, recursively, for any Python source files,
     excluding any files or directories that match the project root's ``.gitignore`` or
     any configured :py:attr:`excludes` patterns in the associated ``pyproject.toml``.
+
+    If ``config`` is provided, that configuration is used for every file instead
+    of discovering the "nearest" ``pyproject.toml`` per file.
     """
     if isinstance(paths, Path):
         source_paths: Iterable[Path] = [paths]
@@ -136,10 +148,13 @@ def usort_path(
 
         for path in source_paths:
             with timed(f"walking {path}"):
-                config = Config.find(path)
-                materialized_paths.update(walk(path, excludes=config.excludes))
+                if config is None:
+                    path_config = Config.find(path)
+                else:
+                    path_config = config
+                materialized_paths.update(walk(path, excludes=path_config.excludes))
 
-        fn = partial(usort_file, write=write)
+        fn = partial(usort_file, write=write, config=config)
         if len(materialized_paths) == 1:
             # shave off multiprocessing overhead
             results = [fn(materialized_paths.pop())]
@@ -148,12 +163,15 @@ def usort_path(
         return results
 
 
-def usort_stdin() -> bool:
+def usort_stdin(*, config: Optional[Config] = None) -> bool:
     """
     Read file contents from stdin, format it, and write the resulting file to stdout
 
     In case of error during sorting, no output will be written to stdout, and the
     exception will be written to stderr instead.
+
+    If ``config`` is provided it is used as-is; otherwise the configuration is
+    discovered from the current working directory.
 
     Returns True if formatting succeeded, otherwise False
     """
@@ -161,7 +179,8 @@ def usort_stdin() -> bool:
         print("Warning: stdin is a tty", file=sys.stderr)
 
     try:
-        config = Config.find()
+        if config is None:
+            config = Config.find()
         data = sys.stdin.read()
         result = usort_string(data, config, Path("<stdin>"))
         sys.stdout.write(result)

@@ -155,6 +155,56 @@ class CliTest(unittest.TestCase):
             result.output,
         )
 
+    def test_config_flag(self) -> None:
+        """--config uses the given config file for every path (#31)"""
+        with sample_contents("import zzz_third\n\nimport mypkg\n") as dtmp:
+            (Path(dtmp) / "shared.toml").write_text(
+                """\
+[tool.usort]
+[tool.usort.known]
+first_party = ["mypkg"]
+"""
+            )
+            runner = CliRunner()
+            with chdir(dtmp):
+                # The nearest pyproject.toml wins: mypkg is third party here,
+                # so the block would be merged and reordered.
+                result = runner.invoke(main, ["check", "sample.py"])
+                self.assertEqual("Would sort sample.py\n", result.output)
+                self.assertEqual(2, result.exit_code)
+
+                # --config classifies mypkg as first party, so the file is
+                # already sorted under that configuration.
+                result = runner.invoke(
+                    main, ["--config", "shared.toml", "check", "sample.py"]
+                )
+                self.assertEqual("", result.output)
+                self.assertEqual(0, result.exit_code)
+
+                # The flag is global, so it also applies to other commands.
+                result = runner.invoke(
+                    main, ["--config", "shared.toml", "list-imports", "sample.py"]
+                )
+                self.assertEqual(0, result.exit_code)
+                self.assertIn("blocks:", result.output)
+
+                result = runner.invoke(
+                    main, ["--config", "shared.toml", "diff", "sample.py"]
+                )
+                self.assertEqual("", result.output)
+                self.assertEqual(0, result.exit_code)
+
+    def test_config_flag_missing_file(self) -> None:
+        with sample_contents("import sys\n") as dtmp:
+            runner = CliRunner()
+            with chdir(dtmp):
+                result = runner.invoke(
+                    main, ["--config", "does-not-exist.toml", "check", "."]
+                )
+
+        self.assertEqual(2, result.exit_code)
+        self.assertIn("does not exist", result.output)
+
     def test_diff_no_change(self) -> None:
         with sample_contents("import sys\n") as dtmp:
             runner = CliRunner()

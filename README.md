@@ -84,6 +84,14 @@ To just validate that files are formatted correctly, like during CI:
 $ usort check <path>
 ```
 
+To use a specific configuration file instead of the nearest
+`pyproject.toml` (for example a shared configuration living outside the
+tree being formatted):
+
+```shell-session
+$ usort --config path/to/config.toml format <path>
+```
+
 ### pre-commit
 
 µsort provides a [pre-commit](https://pre-commit.com/) hook. To enforce sorted

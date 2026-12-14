@@ -158,6 +158,38 @@ class Config:
 
         return self
 
+    @classmethod
+    def load(
+        cls,
+        filename: Optional[Path] = None,
+        with_first_party: bool = True,
+    ) -> "Config":
+        """
+        Build a Config from a specific configuration file.
+
+        Unlike :meth:`find`, which walks up from ``filename`` looking for the
+        nearest ``pyproject.toml``, this always reads ``filename`` itself, so
+        a shared configuration can live anywhere (e.g. a generic TOML file
+        containing a ``[tool.usort]`` table).
+
+        First-party detection, when enabled, runs against the current working
+        directory, exactly like :meth:`find` does when no filename is given.
+        """
+        rv = cls()
+        if filename is None:
+            filename = Path.cwd() / "pyproject.toml"
+
+        filename = Path(filename)
+        if not filename.is_file():
+            raise FileNotFoundError(f"configuration file not found: {filename}")
+
+        rv.update_from_config(filename)
+
+        if with_first_party and rv.first_party_detection:
+            rv = rv.with_first_party(Path.cwd())
+
+        return rv
+
     def update_from_config(self, toml_path: Path) -> None:
         conf = tomllib.loads(toml_path.read_text())
         tool = conf.get("tool", {})

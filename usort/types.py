@@ -27,6 +27,7 @@ def case_insensitive_ordering(text: Optional[str]) -> Optional[str]:
 @dataclass
 class Options:
     debug: bool
+    config: Optional[Config] = None
 
 
 @dataclass

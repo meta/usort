@@ -128,6 +128,7 @@ def check(paths: List[Path]) -> int:
         if result.error:
             click.echo(f"Error sorting {result.path}: {result.error}")
             return_code |= 1
+            continue
 
         for warning in result.warnings:
             click.echo(f"Warning at {result.path}:{warning.line} {warning.message}")

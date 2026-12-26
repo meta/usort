@@ -155,6 +155,19 @@ class CliTest(unittest.TestCase):
             result.output,
         )
 
+    def test_check_parse_error(self) -> None:
+        with sample_contents("import\n") as dtmp:
+            runner = CliRunner()
+            with chdir(dtmp):
+                result = runner.invoke(main, ["check", "."])
+
+        self.assertRegex(
+            result.output,
+            r"Error sorting sample\.py: Syntax Error",
+        )
+        self.assertNotIn("Would sort sample.py", result.output)
+        self.assertEqual(1, result.exit_code)
+
     def test_diff_no_change(self) -> None:
         with sample_contents("import sys\n") as dtmp:
             runner = CliRunner()
